@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "framework": { "name": "lifeos", "version": "1.0.0" },
+  "routes": [
+    { "path": "/api/*", "target": { "kind": "Compute", "src": "default" } },
+    { "path": "/assets/*", "target": { "kind": "Static", "cacheControl": "public, max-age=31536000, immutable" } },
+    { "path": "/*.*", "target": { "kind": "Static", "cacheControl": "public, max-age=3600" } },
+    { "path": "/*", "target": { "kind": "Compute", "src": "default" } }
+  ],
+  "computeResources": [{ "name": "default", "runtime": "nodejs24.x", "entrypoint": "index.mjs" }]
+}

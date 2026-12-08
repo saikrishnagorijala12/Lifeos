@@ -6,12 +6,14 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:amplify": "rm -rf .amplify-hosting && npm run build && vite build --ssr server/amplify.ts && cp -r dist .amplify-hosting/static && cp deploy-manifest.json .amplify-hosting/",
     "lint": "oxlint",
     "preview": "vite preview",
-    "start": "node server/index.ts",
+    "start": "node server/start.ts",
     "test": "node --test src/**/*.test.ts server/*.test.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1186.0",
     "@tailwindcss/vite": "^4.3.5",
     "lucide-react": "^1.89.0",
     "react": "^19.3.1",

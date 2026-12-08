@@ -1,0 +1,16 @@
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - nvm install 24
+        - npm ci
+    build:
+      commands:
+        - npm run build:amplify
+        # Amplify environment variables reach the server through this file (read by server/amplify.ts).
+        - env | grep '^LIFEOS_' > .amplify-hosting/compute/default/.env || (echo "Set LIFEOS_BUCKET and LIFEOS_REGION in Amplify > Environment variables" && exit 1)
+  artifacts:
+    baseDirectory: .amplify-hosting
+    files:
+      - '**/*'

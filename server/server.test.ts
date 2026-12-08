@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile } from 'node:fs/promises'
+import { mkdtemp } from 'node:fs/promises'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { freshDb } from '../src/services/storage.ts'
 
-const dir = (process.env.LIFEOS_DATA = await mkdtemp(join(tmpdir(), 'lifeos-test-')))
-const { server } = await import('./index.ts')
+// Files in a temp folder by default; set LIFEOS_BUCKET (and AWS_ENDPOINT_URL_S3 for a local stand-in) to test S3 instead.
+process.env.LIFEOS_DATA = await mkdtemp(join(tmpdir(), 'lifeos-test-'))
+const { server, store } = await import('./index.ts')
 await new Promise<void>(r => server.listen(0, r))
 const base = `http://localhost:${(server.address() as AddressInfo).port}/api/`
 
@@ -41,7 +42,7 @@ test('accounts, sessions and per-account data', async t => {
   assert.equal((await call('POST', 'login', { username: 'bob', password: 'wrong-pass' })).status, 401)
   const login = await call('POST', 'login', { username: 'BOB', password: 'password123' })
   assert.equal((await call('GET', 'data', undefined, login.cookie)).json.rev, 1)
-  assert.ok(!(await readFile(join(dir, 'users.json'), 'utf8')).includes('password123'), 'only password hashes are stored')
+  assert.ok(!(await store.get('users.json'))!.text.includes('password123'), 'only password hashes are stored')
 
   for (let i = 0; i < 9; i++) await call('POST', 'login', { username: 'bob', password: 'wrong-pass' })
   assert.equal((await call('POST', 'login', { username: 'bob', password: 'password123' })).status, 429, 'sign-in is locked after 10 failures')
