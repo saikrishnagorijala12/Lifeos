@@ -102,15 +102,18 @@ async function loadSecret() {
   await store.put('secret', randomBytes(32).toString('hex'), null) // false if another instance made one first: use theirs
   return (await store.get('secret'))!.text
 }
-const secret = await loadSecret()
-const sign = (s: string) => createHmac('sha256', secret).update(s).digest('base64url')
-function sessionCookie(id: string) {
+// Loaded on first use, not at startup: a storage problem then fails that request with a readable error (and is
+// retried on the next one) instead of crashing the server into blank 500s.
+let secret: Promise<string> | undefined
+const getSecret = () => (secret ??= loadSecret().catch(e => { secret = undefined; throw e }))
+const sign = async (s: string) => createHmac('sha256', await getSecret()).update(s).digest('base64url')
+async function sessionCookie(id: string) {
   const expires = Date.now() + SESSION_DAYS * 86_400_000
-  return `sid=${id}.${expires}.${sign(`${id}.${expires}`)}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=${SESSION_DAYS * 86_400}${SECURE}`
+  return `sid=${id}.${expires}.${await sign(`${id}.${expires}`)}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=${SESSION_DAYS * 86_400}${SECURE}`
 }
 async function account(req: IncomingMessage) {
   const [id, expires, sig] = /(?:^|;\s*)sid=([^;]*)/.exec(req.headers.cookie ?? '')?.[1].split('.') ?? []
-  const a = sig && same(sig, sign(`${id}.${expires}`)) && Number(expires) > Date.now() && (await accounts()).find(x => x.id === id)
+  const a = sig && same(sig, await sign(`${id}.${expires}`)) && Number(expires) > Date.now() && (await accounts()).find(x => x.id === id)
   if (!a) throw fail(401, 'Please sign in again.')
   return a
 }
@@ -149,7 +152,7 @@ const routes: Record<string, Handler> = {
       const { value: list, tag } = await readJson<Account[]>('users.json', [])
       if (list.some(x => x.username === username)) throw fail(409, 'That username is taken.')
       if (await store.put('users.json', JSON.stringify([...list, a]), tag)) {
-        res.setHeader('set-cookie', sessionCookie(a.id))
+        res.setHeader('set-cookie', await sessionCookie(a.id))
         return { username }
       }
     }
@@ -164,7 +167,7 @@ const routes: Record<string, Handler> = {
       failedSignIns.set(username, [...recent, Date.now()])
       throw fail(401, 'Wrong username or password.')
     }
-    res.setHeader('set-cookie', sessionCookie(a.id))
+    res.setHeader('set-cookie', await sessionCookie(a.id))
     return { username }
   },
   async 'POST /api/logout'(_req, res) {
@@ -216,6 +219,6 @@ export const server = createServer(async (req, res) => {
   } catch (e) {
     const status = (e as { status?: number }).status ?? 500
     if (status === 500) console.error(e)
-    res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify({ error: status === 500 ? 'Server error. Check the server log.' : (e as Error).message }))
+    res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify({ error: status === 500 ? `Server error (${(e as Error).name}). Check the server log.` : (e as Error).message }))
   }
 })
