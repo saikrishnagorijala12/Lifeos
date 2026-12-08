@@ -43,7 +43,7 @@ export function MetricPanel({ m }: { m: Metric }) {
           <LineChart data={data}>
             <XAxis dataKey="date" {...axis} /><YAxis {...axis} width={40} domain={['auto', 'auto']} />
             <Tooltip {...tip} />
-            {m.target != null && <ReferenceLine y={m.target} stroke="#16a34a" strokeDasharray="4 4" />}
+            {m.target != null && <ReferenceLine ifOverflow="extendDomain" y={m.target} stroke="#16a34a" strokeDasharray="4 4" />}
             <Line dataKey="value" stroke="#6366f1" strokeWidth={2} dot={false} />
           </LineChart>
         </ChartBox></div>

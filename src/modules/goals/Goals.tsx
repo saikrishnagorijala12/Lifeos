@@ -1,6 +1,6 @@
 import { Archive, ArchiveRestore, Pause, Pencil, Play, Plus } from 'lucide-react'
 import { Badge, Card, Empty, PageHeader } from '../../components/ui.tsx'
-import { fmtGoal, goalDays, goalProgress, sourceLabel } from '../../services/calc.ts'
+import { fmtGoal, goalDays, goalProgress, goalStreak, sourceLabel } from '../../services/calc.ts'
 import { useStore } from '../../store.tsx'
 import type { Goal } from '../../types.ts'
 import { addDays, fmtDate, range, today } from '../../utils/date.ts'
@@ -40,6 +40,7 @@ function Section({ title, goals, empty }: { title?: string; goals: Goal[]; empty
 function GoalCard({ g }: { g: Goal }) {
   const { db, put, open } = useStore()
   const p = goalProgress(db, g)
+  const streak = g.frequency === 'daily' && g.status === 'active' ? goalStreak(db, g) : 0
   const week = g.frequency === 'daily' ? goalDays(db, { ...g, status: 'active' }, range(addDays(today(), -6), today())) : []
   const period = { daily: 'Today', weekly: 'This week', monthly: 'This month', 'long-term': 'Overall' }[g.frequency]
   const status = (s: Goal['status']) => put('goals', { ...g, status: s })
@@ -71,6 +72,7 @@ function GoalCard({ g }: { g: Goal }) {
               className={`h-3 w-3 rounded-full ${d.met ? 'bg-green-500' : 'bg-slate-200 dark:bg-slate-700'}`} />
           ))}
           <span className="ml-1 text-xs text-slate-500">{week.filter(d => d.met).length}/{week.length} days</span>
+          {streak > 1 && <span className="ml-auto text-xs font-medium text-green-700 dark:text-green-400">{streak} days in a row</span>}
         </div>
       )}
       <p className="mt-2 text-xs text-slate-500">From {fmtDate(g.startDate)}{g.endDate && ` to ${fmtDate(g.endDate)}`}</p>

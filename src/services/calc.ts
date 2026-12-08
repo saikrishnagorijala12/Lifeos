@@ -148,6 +148,7 @@ export function sourceLabel(db: DB, source: string) {
   const [type, id] = source.split(':')
   if (type === 'category') return `Time on ${db.categories.find(c => c.id === id)?.name ?? 'deleted category'}`
   if (type === 'metric') return `Tracker: ${db.metrics.find(m => m.id === id)?.name ?? 'deleted tracker'}`
+  if (type === 'drink') return `Drinks: ${id}`
   return ({ water: 'Water', calories: 'Calories', protein: 'Protein', weight: 'Body weight', exerciseDays: 'Days with exercise' } as Record<string, string>)[type] ?? source
 }
 export const fmtGoal = (db: DB, g: Goal, v?: number) =>
@@ -168,10 +169,20 @@ export function goalValue(db: DB, g: Goal, from: string, to: string): N {
       return m != null && g.unit === 'h' ? m / 60 : m
     }
     case 'metric': { const m = db.metrics.find(x => x.id === id); return m && metricValue(db, m, from, to) }
+    // 0, not undefined: a day without the drink is the success a limit goal tracks, and it can't be logged
+    case 'drink': return db.foods.filter(f => f.drink === id && inR(f.date)).length
   }
 }
 
 export const isMet = (g: Goal, v: N) => v != null && (g.direction === 'atMost' ? v <= g.target : v >= g.target)
+
+/** Days in a row a daily goal was met, up to `date`. An unmet `date` doesn't break it: the day isn't over yet. */
+export function goalStreak(db: DB, g: Goal, date = today()) {
+  const met = (d: string) => isMet(g, goalValue(db, g, d, d))
+  let n = 0
+  for (let d = met(date) ? date : addDays(date, -1); d >= g.startDate && met(d); d = addDays(d, -1)) n++
+  return n
+}
 
 export function goalProgress(db: DB, g: Goal, date = today()) {
   const [from, to] = goalPeriod(g, date)

@@ -31,6 +31,8 @@ export interface Activity {
 export const MEALS = ['breakfast', 'morning-snack', 'lunch', 'evening-snack', 'dinner', 'late-night-snack', 'other'] as const
 export type Meal = (typeof MEALS)[number]
 export const DRINKS = ['Tea', 'Coffee', 'Milk', 'Juice', 'Soft drink', 'Buttermilk', 'Coconut water', 'Other'] as const
+/** Names people log cool drinks under; these are typed "Soft drink" even when logged as food, so drink goals count them. */
+export const SOFT_DRINK = /\b(?:(?:cool|cold|soft)\s?drinks?|coolings?|coke|(?:coca[\s-]?)?cola|pepsi|sprite|fanta|thums\s?up|limca|mountain\s?dew|7\s?up|mirinda|maaza|frooti|red\s?bull|sting)\b/i
 
 export interface Nutrients { calories?: number; protein?: number; carbs?: number; fat?: number; fiber?: number }
 export interface FoodEntry extends Nutrients {

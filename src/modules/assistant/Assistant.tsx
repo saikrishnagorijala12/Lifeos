@@ -1,10 +1,10 @@
 import { Bot, Send } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Card } from '../../components/ui.tsx'
-import { dailyTarget, dayStats, effStatus, fmtGoal, fmtW, goalProgress, periodStats, sum, actualMin } from '../../services/calc.ts'
+import { byMoment, dailyTarget, dayStats, effStatus, fmtGoal, fmtW, goalProgress, periodStats, sum, actualMin } from '../../services/calc.ts'
 import { useStore } from '../../store.tsx'
 import type { DB } from '../../types.ts'
-import { addDays, fmtDate, fmtMin, monthEnd, monthStart, today, weekStart } from '../../utils/date.ts'
+import { addDays, fmtDate, fmtMin, monthEnd, monthStart, parse, today, weekStart } from '../../utils/date.ts'
 
 const week = () => [weekStart(today()), addDays(weekStart(today()), 6)] as const
 
@@ -85,6 +85,18 @@ const QUESTIONS: { q: string; keys: string[]; answer: (db: DB) => string }[] = [
       const p = periodStats(db, ...week())
       return `${p.days.length} day(s) so far: daily goals met ${p.goalRate ?? '—'}% of the time, exercise on ${p.exerciseDays} day(s), sleep logged on ${p.sleepDays} night(s)` +
         `${p.productivity != null ? `, average productivity ${Math.round(p.productivity)}%` : ''}.`
+    },
+  },
+  {
+    q: 'How many soft drinks did I have this week?', keys: ['soft', 'cool', 'soda', 'coke', 'pepsi', 'sugary'],
+    answer: db => {
+      const all = db.foods.filter(f => f.drink === 'Soft drink').sort(byMoment)
+      const [f, t] = week()
+      const n = all.filter(x => x.date >= f && x.date <= t).length
+      const last = all.filter(x => x.date <= today()).at(-1)?.date
+      const since = last && Math.round((parse(today()).getTime() - parse(last).getTime()) / 864e5)
+      return `${n} soft drink${n === 1 ? '' : 's'} this week. ` +
+        (last == null ? 'None logged so far.' : since ? `Last one on ${fmtDate(last)}: ${since} day${since === 1 ? '' : 's'} without one.` : 'You had one today.')
     },
   },
   {

@@ -17,7 +17,9 @@ export default function Fitness() {
   const goal = db.goals.find(g => g.source === 'weight' && g.status !== 'archived')
   const remaining = cur != null && goal ? cur - goal.target : undefined
   const weeksLeft = goal?.endDate ? (parse(goal.endDate).getTime() - Date.now()) / (7 * 864e5) : undefined
-  const pace = remaining != null && weeksLeft && weeksLeft > 0 ? Math.abs(remaining) / weeksLeft : undefined // kg per week needed
+  const lose = goal?.direction !== 'atLeast'
+  const toGo = remaining == null ? undefined : lose ? remaining : -remaining // > 0 while the target is still ahead
+  const pace = toGo != null && toGo > 0 && weeksLeft && weeksLeft > 0 ? toGo / weeksLeft : undefined // kg per week needed
 
   const groups = new Map<string, number[]>()
   for (const w of ws) { const k = VIEWS[view](w.date); groups.set(k, [...(groups.get(k) ?? []), w.kg]) }
@@ -48,6 +50,12 @@ export default function Fitness() {
           <Stat label="Last 30 days" value={fmtW(db, weightChange(db, 30), true)} />
           <Stat label="Weigh-ins" value={ws.length} />
         </div>
+        {pace != null && (
+          <p className="mt-3 text-sm">
+            To reach {fmtW(db, goal!.target)} by {fmtDate(goal!.endDate!)}: about {fmtW(db, pace)} a week, roughly{' '}
+            {Math.round((pace * 1100) / 10) * 10} kcal a day {lose ? 'less' : 'more'} than you burn.{/* ~7,700 kcal per kg of body weight */}
+          </p>
+        )}
         {pace != null && pace > 1 && (
           <p className="mt-3 rounded-lg bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
             Reaching the target by this date needs about {fmtW(db, pace)} per week. A gradual pace of 0.5–1 kg (1–2 lb) a week is generally easier to sustain; consider a later target date.
@@ -63,7 +71,7 @@ export default function Fitness() {
             <LineChart data={chart}>
               <XAxis dataKey="label" {...axis} /><YAxis {...axis} width={45} domain={['auto', 'auto']} />
               <Tooltip {...tip} />
-              {goal && <ReferenceLine y={Math.round(toUnit(db, goal.target) * 10) / 10} stroke="#16a34a" strokeDasharray="4 4" label={{ value: 'target', fill: 'currentColor', fontSize: 11 }} />}
+              {goal && <ReferenceLine ifOverflow="extendDomain" y={Math.round(toUnit(db, goal.target) * 10) / 10} stroke="#16a34a" strokeDasharray="4 4" label={{ value: 'target', fill: 'currentColor', fontSize: 11 }} />}
               <Line dataKey="weight" name={`Weight (${db.settings.weightUnit}${view === 'daily' ? '' : ', average'})`} stroke="#6366f1" strokeWidth={2} />
             </LineChart>
           </ChartBox></div>

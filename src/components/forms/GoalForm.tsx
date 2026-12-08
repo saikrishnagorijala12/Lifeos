@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { fromUnit, latestWeight, toUnit } from '../../services/calc.ts'
 import { useStore } from '../../store.tsx'
-import type { Goal } from '../../types.ts'
+import { DRINKS, type Goal } from '../../types.ts'
 import { today, uid } from '../../utils/date.ts'
 import { fd, Field, FormFooter } from '../ui.tsx'
 
@@ -11,17 +11,18 @@ export function GoalForm({ init, done }: { init: Partial<Goal>; done: () => void
   const [dir, setDir] = useState(init.direction ?? 'atLeast')
   const [type, id] = source.split(':')
   const isWeight = type === 'weight'
-  const fixedUnit: string | undefined = ({ water: 'ml', calories: 'kcal', protein: 'g', exerciseDays: 'days', weight: db.settings.weightUnit } as Record<string, string>)[type]
+  const fixedUnit: string | undefined = ({ water: 'ml', calories: 'kcal', protein: 'g', exerciseDays: 'days', drink: 'drinks', weight: db.settings.weightUnit } as Record<string, string>)[type]
     ?? (type === 'metric' ? db.metrics.find(m => m.id === id)?.unit ?? '' : undefined)
   const sources: [string, string][] = [
     ['water', 'Water'], ['calories', 'Calories'], ['protein', 'Protein'], ['weight', 'Body weight'], ['exerciseDays', 'Days with exercise'],
     ...db.categories.filter(c => !c.archived || source === `category:${c.id}`).map(c => [`category:${c.id}`, `Time on: ${c.name}`] as [string, string]),
     ...db.metrics.filter(m => m.active || source === `metric:${m.id}`).map(m => [`metric:${m.id}`, `Tracker: ${m.name}`] as [string, string]),
+    ...DRINKS.map(d => [`drink:${d}`, `Drinks: ${d}`] as [string, string]),
   ]
 
   function changeSource(s: string) {
     setSource(s)
-    if (s === 'calories') setDir('atMost')
+    if (s === 'calories' || s.startsWith('drink:')) setDir('atMost')
   }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()

@@ -69,7 +69,7 @@ export function fd(form: HTMLFormElement) {
 }
 
 export function Progress({ value, max, tone = 'bg-indigo-500', label }: { value: number; max: number; tone?: string; label?: string }) {
-  const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0
+  const pct = max > 0 ? Math.min(100, (value / max) * 100) : value > 0 ? 100 : 0 // anything over a limit of 0 is full
   return (
     <div role="progressbar" aria-label={label} aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}
       className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">

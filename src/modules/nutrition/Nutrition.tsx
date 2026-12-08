@@ -67,7 +67,7 @@ export default function Nutrition() {
                 <li key={e.id} className="flex items-center gap-2 py-1.5">
                   <button className="min-w-0 flex-1 text-left hover:text-indigo-600" onClick={() => open({ kind: 'food', init: e })}>
                     <span className="font-medium">{e.name}</span> {e.drink && <Badge tone="blue">{e.drink}</Badge>}
-                    <span className="text-slate-500"> {e.quantity ?? ''} {e.unit ?? ''} {e.time && `· ${e.time}`}</span>
+                    <span className="text-slate-500"> {e.quantity != null && `${e.quantity} ${e.unit ?? ''}`} {e.time && `· ${e.time}`}</span>
                   </button>
                   <span className="whitespace-nowrap text-right tabular-nums text-slate-600 dark:text-slate-300">
                     {e.estimated && '~'}{e.calories ?? '—'} kcal · P {g(e.protein)}
@@ -93,7 +93,7 @@ export default function Nutrition() {
                 <button className="btn-icon" aria-label={i.favorite ? `Unfavourite ${i.name}` : `Favourite ${i.name}`} onClick={() => put('foodItems', { ...i, favorite: !i.favorite || undefined })}>
                   <Star size={16} className={i.favorite ? 'fill-amber-400 text-amber-500' : ''} />
                 </button>
-                <span className="min-w-0 flex-1 truncate">{i.name} <span className="text-slate-500">{i.quantity} {i.unit} · {i.estimated && '~'}{i.calories ?? '—'} kcal</span></span>
+                <span className="min-w-0 flex-1 truncate">{i.name} <span className="text-slate-500">{i.quantity != null && `${i.quantity} ${i.unit ?? ''}`} · {i.estimated && '~'}{i.calories ?? '—'} kcal</span></span>
                 <button className="btn px-2 py-0.5 text-xs" onClick={() => {
                   const { id: _id, favorite: _f, ...rest } = i
                   open({ kind: 'food', init: { ...rest, date } })

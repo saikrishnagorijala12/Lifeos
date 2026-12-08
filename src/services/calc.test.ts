@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Activity, DB } from '../types.ts'
+import { SOFT_DRINK, type Activity, type DB } from '../types.ts'
 import { span } from '../utils/date.ts'
-import { dayStats, effStatus, goalValue, isMet, overlaps, weightChange } from './calc.ts'
+import { dayStats, effStatus, goalStreak, goalValue, isMet, overlaps, weightChange } from './calc.ts'
 import { freshDb, migrate, parseUsers, userKey } from './storage.ts'
 
 const act = (p: Partial<Activity>): Activity => ({ id: Math.random().toString(), date: '2026-01-10', name: 'x', status: 'pending', ...p })
@@ -50,6 +50,36 @@ test('goals read from entries and respect direction and units', () => {
   assert.equal(isMet(g, 0.75), true)
   assert.equal(isMet({ ...g, direction: 'atMost' }, 0.75), false)
   assert.equal(isMet(g, undefined), false)
+})
+
+test('drink goals count servings of one type; a day without one meets an "at most 0" limit', () => {
+  const db = freshDb()
+  db.foods = [
+    { id: 'c', date: '2026-01-08', name: 'Coke', meal: 'lunch', drink: 'Soft drink' },
+    { id: 't', date: '2026-01-09', name: 'Tea', meal: 'breakfast', drink: 'Tea' },
+  ]
+  const g = { ...db.goals[0], source: 'drink:Soft drink', unit: 'drinks', target: 0, direction: 'atMost' as const, startDate: '2026-01-01' }
+  assert.equal(goalValue(db, g, '2026-01-08', '2026-01-08'), 1)
+  assert.equal(goalValue(db, g, '2026-01-09', '2026-01-09'), 0) // tea is another type
+  assert.equal(isMet(g, 0), true)
+  assert.equal(goalStreak(db, g, '2026-01-11'), 3) // 9th to 11th
+  assert.equal(goalStreak(db, g, '2026-01-08'), 7) // unmet today doesn't break it; stops at the start date
+})
+
+test('cool drink names are recognised, other foods and drinks are not', () => {
+  for (const n of ['cooldrink', 'Cool drinks', 'coolings', 'Coca-Cola', 'Diet Coke', 'Thums Up', 'pepsi 500ml', '7up', 'Mountain Dew'])
+    assert.ok(SOFT_DRINK.test(n), n)
+  for (const n of ['Chocolate', 'Masala tea', 'Coconut water', 'Buttermilk', 'stinging nettle soup'])
+    assert.ok(!SOFT_DRINK.test(n), n)
+})
+
+test('streaks skip an unfinished today for "at least" goals', () => {
+  const db = freshDb()
+  db.water = [{ id: '1', date: '2026-01-09', time: '10:00', ml: 3000 }, { id: '2', date: '2026-01-10', time: '10:00', ml: 3200 }]
+  const g = { ...db.goals[0], startDate: '2026-01-01' } // drink 3000 ml a day
+  assert.equal(goalStreak(db, g, '2026-01-11'), 2)
+  assert.equal(goalStreak(db, g, '2026-01-10'), 2)
+  assert.equal(goalStreak(db, g, '2026-01-12'), 0)
 })
 
 test('weekly weight change compares against the weigh-in a week earlier', () => {

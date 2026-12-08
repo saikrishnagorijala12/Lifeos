@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { byMoment } from '../../services/calc.ts'
 import { useStore } from '../../store.tsx'
-import { DRINKS, MEALS, type FoodEntry, type FoodItem, type Meal } from '../../types.ts'
+import { DRINKS, MEALS, SOFT_DRINK, type FoodEntry, type FoodItem, type Meal } from '../../types.ts'
 import { nowTime, today, uid } from '../../utils/date.ts'
 import { cap, fd, Field, FormFooter } from '../ui.tsx'
 
@@ -17,8 +17,9 @@ export const mealForTime = (t: string): Meal => {
 export function FoodForm({ init, done, item }: { init: Partial<FoodEntry & FoodItem>; done: () => void; item?: boolean }) {
   const { db, put, del } = useStore()
   const isDrink = init.drink != null
-  const [v, setV] = useState<Record<string, string>>(() => strings(init))
+  const [v, setV] = useState<Record<string, string>>(() => strings({ ...init, unit: init.unit ?? (isDrink ? 'ml' : undefined) }))
   const [base, setBase] = useState<Partial<FoodItem>>(init)
+  const [typePicked, setTypePicked] = useState(false) // once the type is chosen by hand, the name no longer changes it
   const set = (k: string) => (e: { target: { value: string } }) => setV(x => ({ ...x, [k]: e.target.value }))
 
   const saved = db.foodItems.filter(i => (i.drink != null) === isDrink).sort((a, b) => +!!b.favorite - +!!a.favorite || a.name.localeCompare(b.name))
@@ -46,8 +47,9 @@ export function FoodForm({ init, done, item }: { init: Partial<FoodEntry & FoodI
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const { s, n } = fd(e.currentTarget)
+    const name = s('name')!
     const common = {
-      name: s('name')!, drink: isDrink ? s('drink') ?? 'Other' : undefined, quantity: n('quantity'), unit: s('unit'),
+      name, drink: isDrink ? s('drink') ?? 'Other' : SOFT_DRINK.test(name) ? 'Soft drink' : undefined, quantity: n('quantity'), unit: s('unit'),
       calories: n('calories'), protein: n('protein'), carbs: n('carbs'), fat: n('fat'), fiber: n('fiber'), estimated: v.estimated === 'true' || undefined,
     }
     if (item) {
@@ -74,10 +76,13 @@ export function FoodForm({ init, done, item }: { init: Partial<FoodEntry & FoodI
         </select>
       )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Field label={isDrink ? 'Drink *' : 'Food *'} className="col-span-2"><input name="name" required value={v.name ?? ''} onChange={set('name')} autoFocus /></Field>
+        <Field label={isDrink ? 'Drink *' : 'Food *'} className="col-span-2"><input name="name" required value={v.name ?? ''} autoFocus onChange={e => {
+          const name = e.target.value
+          setV(x => ({ ...x, name, ...(isDrink && !typePicked && { drink: SOFT_DRINK.test(name) ? 'Soft drink' : init.drink ?? '' }) }))
+        }} /></Field>
         {isDrink && (
           <Field label="Type" className="col-span-2 sm:col-span-1">
-            <select name="drink" value={v.drink || 'Other'} onChange={set('drink')}>{DRINKS.map(d => <option key={d}>{d}</option>)}</select>
+            <select name="drink" value={v.drink || 'Other'} onChange={e => { setTypePicked(true); set('drink')(e) }}>{DRINKS.map(d => <option key={d}>{d}</option>)}</select>
           </Field>
         )}
         <Field label="Quantity"><input type="number" name="quantity" min={0} step="any" value={v.quantity ?? ''} onChange={e => setQuantity(e.target.value)} /></Field>
@@ -93,6 +98,7 @@ export function FoodForm({ init, done, item }: { init: Partial<FoodEntry & FoodI
         {NUTRIENTS.map(([k, label]) => <Field key={k} label={label}><input type="number" name={k} min={0} step="any" value={v[k] ?? ''} onChange={set(k)} /></Field>)}
       </div>
       <p className="text-xs text-slate-500">Leave a value blank when you don't know it. Nothing is filled in for you.</p>
+      {!isDrink && SOFT_DRINK.test(v.name ?? '') && <p className="text-xs text-slate-500">This will be saved as a soft drink, so it counts toward drink goals.</p>}
       <div className="flex flex-wrap gap-4">
         {check('estimated', 'Values are estimates')}
         {item ? check('favorite', 'Favourite') : !init.id && check('save', `Save to my ${isDrink ? 'drinks' : 'foods'}`)}

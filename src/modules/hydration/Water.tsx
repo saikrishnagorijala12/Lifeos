@@ -69,7 +69,7 @@ export default function Water() {
               <LineChart data={curve}>
                 <XAxis dataKey="time" {...axis} /><YAxis {...axis} width={45} />
                 <Tooltip {...tip} />
-                {goal && <ReferenceLine y={goal.target} stroke="#16a34a" strokeDasharray="4 4" />}
+                {goal && <ReferenceLine ifOverflow="extendDomain" y={goal.target} stroke="#16a34a" strokeDasharray="4 4" />}
                 <Line type="stepAfter" dataKey="total" name="Total ml" stroke="#0ea5e9" strokeWidth={2} />
               </LineChart>
             </ChartBox>
@@ -82,7 +82,7 @@ export default function Water() {
           <BarChart data={history}>
             <XAxis dataKey="date" {...axis} /><YAxis {...axis} width={45} />
             <Tooltip {...tip} cursor={{ fillOpacity: 0.1 }} />
-            {goal && <ReferenceLine y={goal.target} stroke="#16a34a" strokeDasharray="4 4" />}
+            {goal && <ReferenceLine ifOverflow="extendDomain" y={goal.target} stroke="#16a34a" strokeDasharray="4 4" />}
             <Bar dataKey="ml" name="ml" fill="#0ea5e9" radius={4} />
           </BarChart>
         </ChartBox>
